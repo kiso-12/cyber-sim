@@ -1,6 +1,8 @@
 const {chromium}=await import(process.env.CYBERSIM_PLAYWRIGHT_MODULE || '@playwright/test');
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+const baseUrl=process.env.CYBERSIM_BASE_URL || 'http://127.0.0.1:5187/';
+const allowedOrigin=new URL(baseUrl).origin+'/';
 const output=process.env.CYBERSIM_QA_OUTPUT || '/tmp/cybersim-qa-output';
 fs.mkdirSync(output,{recursive:true});
 const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
@@ -8,7 +10,7 @@ const page=await browser.newPage({viewport:{width:1512,height:1100}});
 const errors=[];const requests=[];page.on('pageerror',e=>errors.push(e.message));page.on('request',r=>requests.push(r.url()));
 const results=[];const ok=(s)=>{results.push(s);console.log('PASS: '+s)};
 try{
- const response=await page.goto('http://127.0.0.1:5187/');assert.equal(response.status(),200);
+ const response=await page.goto(baseUrl);assert.equal(response.status(),200);
  await page.getByRole('button',{name:'シナリオを選ぶ',exact:true}).click();
  await page.getByRole('button',{name:'業務を開始',exact:true}).click();
  await page.locator('.react-flow__node').first().waitFor();
@@ -48,6 +50,6 @@ try{
  assert.equal(await page.getByRole('combobox',{name:'業務サーバの中継条件',exact:true}).inputValue(),'company');
  await page.getByRole('button',{name:'操作履歴',exact:false}).click();await page.getByText('設定変更と送信操作がここに記録されます。',{exact:true}).waitFor();
  const raw=await page.evaluate(()=>localStorage.getItem('cybersim:r06-autumn-q2:phase1:v1'));assert.deepEqual(JSON.parse(raw).actions,[]);ok('リセットで設定・履歴・通信・保存状態を初期化');
- assert.deepEqual(errors,[]);assert.deepEqual(requests.filter(u=>!u.startsWith('http://127.0.0.1:5187/')&&!u.startsWith('data:')),[]);ok('ブラウザ実行エラーなし・外部HTTPリクエストなし');
+ assert.deepEqual(errors,[]);assert.deepEqual(requests.filter(u=>!u.startsWith(allowedOrigin)&&!u.startsWith('data:')),[]);ok('ブラウザ実行エラーなし・外部HTTPリクエストなし');
  fs.writeFileSync(`${output}/browser-results.json`,JSON.stringify({results,errors,externalRequests:[]},null,2));
 }finally{await browser.close();}

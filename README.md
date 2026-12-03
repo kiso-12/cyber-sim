@@ -50,6 +50,20 @@ React / TypeScript / Vite / React Flow (`@xyflow/react`) / SVG / JSON / localSto
 
 次の実装候補は、仮想DNSレコードの参照・編集とSMTP over TLSの保護区間表示。その後にDKIMの参照名、段階的DMARC導入、旧ドメイン維持、T・Yサービス経由の認証への影響を順に追加する。今回の作業はPhase 1で終了する。
 
-独立したGitHubリポジトリでソースコードを公開。アプリのWebホスティングは行っていない。
+## Web版
 
-公開先：https://github.com/kiso-12/cyber-sim
+公開URL：https://kiso-12.github.io/cyber-sim/
+
+ソース：https://github.com/kiso-12/cyber-sim
+
+GitHub Pagesで静的配信する。`main`へのpush時にGitHub Actionsが依存取得・テスト・ビルドを行い、成功した成果物を公開する。有料サービスやバックエンドは使用しない。公開URLを開く際は静的ファイルを取得し、以降のメール・DNS等のシミュレーションはブラウザ内で完結する。進捗はアクセス元のブラウザに保存され、ローカル版とは別になる。
+
+公開用ビルドをローカル確認する場合：
+
+```bash
+npm run build -- --base=/cyber-sim/
+npm run preview -- --base=/cyber-sim/
+# http://127.0.0.1:5187/cyber-sim/
+```
+
+ブラウザ検証スクリプトは `CYBERSIM_BASE_URL=https://kiso-12.github.io/cyber-sim/` を指定するとWeb版を検証できる。
