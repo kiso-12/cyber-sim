@@ -1,0 +1,30 @@
+{
+  "id": "r06-autumn-q2", "title": "ドメイン名変更", "company": "A社", "domain": "a-sha.co.jp", "newDomain": "z-sha.co.jp",
+  "mission": "メール中継の境界を確かめる",
+  "sources": [
+    {"label":"IPA 令和6年度秋期 過去問題一覧","url":"https://www.ipa.go.jp/shiken/mondai-kaiotu/2024r06.html"},
+    {"label":"問題冊子 問2（冊子12〜21ページ）","url":"https://www.ipa.go.jp/shiken/mondai-kaiotu/m42obm000000afqx-att/2024r06a_sc_pm_qs.pdf"},
+    {"label":"解答例・出題趣旨（2ページ）","url":"https://www.ipa.go.jp/shiken/mondai-kaiotu/m42obm000000afqx-att/2024r06a_sc_pm_ans.pdf"},
+    {"label":"採点講評 問2（1ページ）","url":"https://www.ipa.go.jp/shiken/mondai-kaiotu/m42obm000000afqx-att/2024r06a_sc_pm_cmnt.pdf"}
+  ],
+  "devices": [
+    {"id":"pc","label":"従業員PC","zone":"PC-LAN","kind":"client","x":30,"y":350,"description":"図1で省略されたPCを学習用に表示。SMTPで送信し、メールボックスをPOP3で読む役割。Phase 1ではPOP3操作は未実装。"},
+    {"id":"fw","label":"ファイアウォール","zone":"A社 / 境界","kind":"gateway","x":290,"y":240,"description":"図1のDMZ・PC-LAN・サーバLANとインターネットの境界。接続関係を再現。ACLやNATの判定は未実装で、SMTP経路は通過する前提。"},
+    {"id":"mail","label":"メールサーバ","zone":"DMZ","kind":"mail","x":30,"y":150,"description":"表1・表2を基にSMTPの中継・自社宛の格納を再現。転送元の区分と宛先ドメインを使い、上から最初に一致するルールを適用。"},
+    {"id":"switch","label":"レイヤー2スイッチ","zone":"サーバLAN","kind":"switch","x":550,"y":270,"description":"図1のサーバLAN接続を再現。VLAN、MACアドレス学習やスイッチ設定は未実装。"},
+    {"id":"business","label":"業務サーバ","zone":"サーバLAN","kind":"server","x":770,"y":350,"description":"業務システムからSMTPでメールを送る役割。表2では従業員PCとは異なる中継範囲が設定されている。"},
+    {"id":"internet","label":"インターネット","zone":"外部ネットワーク","kind":"cloud","x":290,"y":20,"description":"外部通信を表す仮想ノード。実際のパケットやDNS問い合わせは一切送信しない。"},
+    {"id":"external","label":"社外メールサーバ","zone":"学習用に追加","kind":"mail","x":30,"y":-110,"description":"社外宛メールの最終到達先を見えるように追加した仮想サーバ。到達可能性を固定した簡略モデル。送信者の正当性は検証しない。"},
+    {"id":"cache","label":"キャッシュDNSサービス","zone":"S社 / 表示のみ","kind":"dns","x":550,"y":-110,"description":"図1・表1のDNS問い合わせ先。Phase 1では名前解決は未実装。メール配送先は固定の仮想経路。"},
+    {"id":"dns","label":"Sサービス","zone":"権威DNS / 表示のみ","kind":"dns","x":770,"y":20,"description":"A社ドメイン名を管理する権威DNS。DNSレコードの参照・編集は未実装。"},
+    {"id":"web","label":"Wサービス","zone":"Web / 表示のみ","kind":"server","x":30,"y":20,"description":"A-Webサイトの提供元。サイト表示・リダイレクト・ドメイン移行は未実装。"}
+  ],
+  "links":[["pc","fw"],["fw","mail"],["fw","switch"],["switch","business"],["fw","internet"],["internet","external"],["internet","cache"],["internet","dns"],["internet","web"]],
+  "checkpoints": [
+    {"id":"businessAllowed","label":"業務サーバの社外宛：許可範囲を広げた結果を観察"},
+    {"id":"businessDenied","label":"同じ通信：制限を戻した結果を比較"},
+    {"id":"pcAllowed","label":"従業員PCから社外への通常送信を確認"},
+    {"id":"incomingAllowed","label":"社外から自社宛の受信を確認"},
+    {"id":"thirdPartyDenied","label":"社外から社外への第三者中継を確認"}
+  ]
+}
