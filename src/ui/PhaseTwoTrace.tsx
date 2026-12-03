@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { dnsIp, clientIp, relayIp, recipient, outcomes, type Run } from '../simulation/phase2/model';
 import { DeviceIcon } from './Network';
 
-export function PhaseTwoTrace({ run, onPlayback }: { run: Run; onPlayback: () => void }) {
+export function PhaseTwoTrace({ run, onPlayback, label }: { run: Run; onPlayback: () => void; label?: string }) {
   const packets = run.packets.filter(packet => packet.section === 'dns');
   const [index, setIndex] = useState(0);
   const [playing, setPlaying] = useState(false);
@@ -18,7 +18,7 @@ export function PhaseTwoTrace({ run, onPlayback }: { run: Run; onPlayback: () =>
   const current = packets[index];
   const response = current?.source === dnsIp;
   return <section className="card phase-trace" aria-label="通信の経路">
-    <div className="panel-heading"><h2>配送結果</h2><strong className={run.outcome === 'delivered' ? 'status success' : 'status refused'}>{outcomes[run.outcome]}</strong></div>
+    <div className="panel-heading"><h2>配送結果</h2><strong className={run.outcome === 'delivered' ? 'status success' : 'status refused'}>{label ?? outcomes[run.outcome]}</strong></div>
     <p>宛先は <strong>{recipient}</strong>{run.host && <>。選んだMXは <strong>{run.host}</strong>（優先度 {run.mxPriority}）</>}{run.ip && <>。接続先は <strong>{run.ip}</strong></>}。</p>
     <div className="trace-dns">
       <TraceNode kind="mail" name="送信用サーバ" ip={relayIp} />

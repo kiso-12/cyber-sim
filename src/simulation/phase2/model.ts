@@ -67,7 +67,12 @@ export const outcomes: Record<Outcome, string> = {
   'wrong-host': 'このIPに仮想メール受信サービスがありません', 'connection-failed': '送信方式・ポートの組み合わせを受け付けません',
 };
 
-export function traceMail(records: DnsRecord[], settings: Settings, at: string): Run {
+export function lookupRecords(records: DnsRecord[], name: string, type: RecordType) {
+  return records.filter(record => record.type === type && record.name === name.toLowerCase());
+}
+
+type MailSample = { from: string; body: string; originalBody: string; peerIp: string; disposition?: string };
+export function traceMail(records: DnsRecord[], settings: Settings, at: string, sample?: MailSample): Run {
   const run: Run = { settings: { ...settings }, packets: [], hops: [], outcome: 'delivered' };
   function packet(section: Section, source: string, destination: string, fromPort: number, toPort: number, protocol: string, content: string, detail: string, encrypted = false) {
     const offset = run.packets.length * 12;
@@ -101,11 +106,14 @@ export function traceMail(records: DnsRecord[], settings: Settings, at: string):
       outgoing('TLS', 'ClientHello', 'TLSの開始を表すイベント。暗号化された本文ではありません。');
       incoming('TLS', 'TLSハンドシェイク（要約）', '教材ではこの区間のTLS確立を抽象化しています。');
     }
+    const body = section === 'submission' ? sample?.originalBody : sample?.body;
     outgoing(secure ? 'TLS' : 'SMTP', secure ? '暗号化されたアプリケーションデータ' :
-      `MAIL FROM:<lab@sender.example> · RCPT TO:<${recipient}> · DATA: 定期点検のテスト通知`,
+      `MAIL FROM:<${sample?.from ?? 'lab@sender.example'}> · RCPT TO:<${recipient}> · DATA: ${body ?? '定期点検のテスト通知'}`,
       secure ? 'IPとポートは観測できます。メールアドレスや本文はこの観測点では読めません。' :
         'この区間では架空のエンベロープアドレスと本文を観測できます。', secure);
-    incoming(secure ? 'TLS' : 'SMTP', secure ? '暗号化された応答' : '250 仮想受理', '受信側がこの区間のメールを受理しました。', secure);
+    const rejected = section === 'delivery' && sample?.disposition === 'reject';
+    incoming(secure ? 'TLS' : 'SMTP', secure ? '暗号化された応答' : rejected ? '550 仮想ポリシーによる拒否' : '250 仮想受理',
+      rejected ? '受信側が公開ポリシーを適用し、メールを拒否しました。' : '受信側がこの区間のメールを受理しました。', secure);
   }
 
   const submissionOk = (settings.port === 25 && settings.mode !== 'implicit') ||
@@ -117,19 +125,19 @@ export function traceMail(records: DnsRecord[], settings: Settings, at: string):
     packet('dns', relayIp, dnsIp, 52001, 53, 'DNS', `${type} ${name} を問い合わせ`, 'ブラウザ内の仮想ゾーンを参照します。');
     packet('dns', dnsIp, relayIp, 53, 52001, 'DNS', answer, '回答は現在の仮想ゾーンから得た値です。');
   };
-  const mx = records.filter(record => record.type === 'MX' && record.name === zone)
+  const mx = lookupRecords(records, zone, 'MX')
     .sort((a, b) => a.priority - b.priority || a.id - b.id);
   dns('MX', zone, mx.length ? mx.map(record => `${record.priority} ${record.value}`).join(' ／ ') : '該当MXなし');
   if (!mx.length) { run.outcome = 'missing-mx'; return run; }
   const preferred = mx[0];
   run.host = preferred.value;
   run.mxPriority = preferred.priority;
-  const addresses = records.filter(record => record.type === 'A' && record.name === run.host).sort((a, b) => a.id - b.id);
+  const addresses = lookupRecords(records, run.host, 'A').sort((a, b) => a.id - b.id);
   dns('A', run.host, addresses.length ? addresses.map(record => record.value).join(' ／ ') : '該当Aなし');
   if (!addresses.length) { run.outcome = 'missing-a'; return run; }
   run.ip = addresses[0].value;
   const reachable = run.ip === primaryIp || run.ip === backupIp;
-  smtp('delivery', relayIp, run.ip, 25, settings.outbound, reachable);
+  smtp('delivery', sample?.peerIp ?? relayIp, run.ip, 25, settings.outbound, reachable);
   if (!reachable) run.outcome = 'wrong-host';
   return run;
 }

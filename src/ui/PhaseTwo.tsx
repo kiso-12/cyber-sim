@@ -1,11 +1,13 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import scenario from '../scenarios/domain-change.json';
 import { modeLabels, outcomes, recipient } from '../simulation/phase2/model';
 import { applyEntry, evidence, freshJournal, loadJournal, storageKey, type LabAction, type Mission } from '../simulation/phase2/session';
 import { PhaseTwoTrace } from './PhaseTwoTrace';
 import { CapturePanel, DnsPanel, TransportPanel } from './PhaseTwoPanels';
 
-type View = 'brief' | 'guide' | 'practice' | 'review' | 'exam';
+const PhaseThree = lazy(() => import('./PhaseThree').then(module => ({ default: module.PhaseThree })));
+
+type View = 'brief' | 'guide' | 'practice' | 'review' | 'exam' | 'auth';
 type Panel = 'trace' | 'dns' | 'settings' | 'capture' | 'history';
 const missionTitles = { dns: 'A · メールの配送先を調査する', tls: 'B · メール通信を安全にする' };
 const panels: { id: Panel; label: string }[] = [
@@ -41,6 +43,7 @@ export function PhaseTwo({ onBack }: { onBack: () => void }) {
   const attempt = runs.find(item => item.id === selected) ?? runs.at(-1);
   const observed = evidence(lab);
   const done = evidence(journal.lab);
+  const hasAuthWork = journal.entries.some(entry => entry.type.startsWith('auth-'));
   const currentDone = mission === 'dns' ? observed.restored : observed.mixed;
 
   useEffect(() => {
@@ -101,6 +104,13 @@ export function PhaseTwo({ onBack }: { onBack: () => void }) {
         : '本文は暗号化された区間だけで読めなくなりました。自力で条件を選び、別の区間も比べましょう。';
   }
 
+  if (view === 'auth') return <>
+    {storageError && <p className="notice" role="alert">ブラウザに業務記録を保存できません。</p>}
+    <Suspense fallback={<p role="status">認証業務を読み込んでいます。</p>}>
+      <PhaseThree journal={journal} onChange={setJournal} onBack={() => go('review')} />
+    </Suspense>
+  </>;
+
   return <section className="phase-two">
     <nav aria-label="第2業務の流れ"><ol className="journey">
       {(['brief', 'guide', 'practice', 'review', 'exam'] as const).map((item, index) =>
@@ -124,7 +134,8 @@ export function PhaseTwo({ onBack }: { onBack: () => void }) {
           <button className="primary" onClick={() => start('guide', 'tls')}>暗号化のガイドを始める</button></article>
       </div>
       <div className="actions"><button className="secondary" onClick={onBack}>中継ミッションに戻る</button>
-        {journal.entries.length > 0 && <button className="secondary" onClick={() => start('practice')}>自力実践を再開</button>}</div>
+        {journal.entries.length > 0 && <button className="secondary" onClick={() => start('practice')}>自力実践を再開</button>}
+        {journal.lab.auth.length > 0 && <button className="secondary" onClick={() => go('auth')}>認証業務を再開</button>}</div>
     </>}
     {(view === 'guide' || view === 'practice') && <>
       <div className="work-title"><div><p className="eyebrow">{guide ? '操作ガイド · 練習の結果は実務記録に含まれません' : '自力実践 · 記録はこのブラウザに保存'}</p>
@@ -166,10 +177,12 @@ export function PhaseTwo({ onBack }: { onBack: () => void }) {
         <button className="primary" onClick={() => go('review')}>{done.restored && done.mixed ? '振り返りへ' : '途中の記録を振り返る'}</button>
         <button className="quiet" onClick={() => setReset(!reset)}>第2業務を初期化</button>
         {reset && <div className="notice" role="group" aria-label="第2業務の初期化確認">
-          <p>第2業務の設定、通信、履歴、振り返りメモと解答が消去されます。</p>
+          <p>{hasAuthWork ? 'DNS・TLS業務の接続設定、通信、振り返りメモと解答を初期化します。共有DNSゾーン、操作履歴と認証業務の記録は保持します。' : '第2業務の設定、通信、履歴、振り返りメモと解答が消去されます。'}</p>
           <button className="secondary" onClick={() => setReset(false)}>キャンセル</button>{' '}
           <button className="danger" onClick={() => {
-            setJournal(freshJournal()); setNotes(''); setAnswer(''); setSubmitted(false);
+            if (hasAuthWork) record({ type: 'transport-reset' });
+            else setJournal(freshJournal());
+            setNotes(''); setAnswer(''); setSubmitted(false);
             try { localStorage.removeItem(answerKey); } catch { /* This tab is still reset. */ }
             setReset(false); start('practice');
           }}>第2業務をリセットする</button>
@@ -197,7 +210,8 @@ export function PhaseTwo({ onBack }: { onBack: () => void }) {
         <label>振り返りメモ<textarea maxLength={2000} value={notes} onChange={event => setNotes(event.target.value)} rows={4} /></label>
       </section>
       <div className="actions"><button className="secondary" onClick={() => start('practice')}>自力実践に戻る</button>
-        <button className="primary" onClick={() => go('exam')}>公式の設問2に挑戦</button></div>
+        <button className="primary" onClick={() => go('exam')}>公式の設問2に挑戦</button>
+        <button className="secondary" onClick={() => go('auth')}>主任からの認証業務依頼を読む</button></div>
     </>}
     {view === 'exam' && <>
       <p className="eyebrow">令和6年度秋期 午後 問2</p><h1>公式問題の設問2を自力で解く</h1>
@@ -216,7 +230,8 @@ export function PhaseTwo({ onBack }: { onBack: () => void }) {
         <p className="muted">答えはこのブラウザに保存します。自動採点はありません。</p>
         {submitted && <div className="actions"><a className="secondary" href={scenario.sources[2].url} target="_blank" rel="noreferrer">IPA公式解答例を開く</a></div>}
       </section>
-      <div className="actions"><button className="secondary" onClick={() => go('review')}>振り返りに戻る</button></div>
+      <div className="actions"><button className="secondary" onClick={() => go('review')}>振り返りに戻る</button>
+        <button className="secondary" onClick={() => go('auth')}>主任からの認証業務依頼を読む</button></div>
     </>}
   </section>;
 }

@@ -3,8 +3,8 @@ import type { FormEvent } from 'react';
 import { zone, modeLabels, type DnsRecord, type Mode, type Run, type Settings } from '../simulation/phase2/model';
 import type { Lab } from '../simulation/phase2/session';
 
-export function DnsPanel({ lab, onSave, onDelete, onRestore }: {
-  lab: Lab; onSave: (record: DnsRecord) => boolean; onDelete: (id: number) => void; onRestore: () => void;
+export function DnsPanel({ lab, onSave, onDelete, onRestore, suggested }: {
+  lab: Lab; onSave: (record: DnsRecord) => boolean; onDelete: (id: number) => void; onRestore: () => void; suggested?: Omit<DnsRecord, 'id'>;
 }) {
   const [draft, setDraft] = useState<DnsRecord>();
   const [deleting, setDeleting] = useState<number>();
@@ -14,7 +14,7 @@ export function DnsPanel({ lab, onSave, onDelete, onRestore }: {
   }
   return <section className="card">
     <div className="panel-heading"><div><p className="eyebrow">仮想権威DNS</p><h2>ゾーン {zone}</h2></div>
-      <button className="secondary" onClick={() => setDraft({ id: lab.nextRecordId, type: 'A', name: '', ttl: 300, value: '', priority: 10 })}>レコードを追加</button></div>
+      <button className="secondary" onClick={() => setDraft({ type: 'A', name: '', ttl: 300, value: '', priority: 10, ...suggested, id: lab.nextRecordId })}>レコードを追加</button></div>
     <p className="muted">MXは小さい優先度の配送先から選び、Aはホスト名をIPv4アドレスに結び付けます。TTLは秒で記録します。キャッシュは再現しません。</p>
     <div className="table-scroll"><table>
       <thead><tr><th>種類</th><th>名前</th><th>値</th><th>優先度</th><th>TTL（秒）</th><th>操作</th></tr></thead>

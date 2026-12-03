@@ -165,7 +165,7 @@ export default function App() {
             <article className="card">
               <h2>ドメイン名変更 · 設問1</h2>
               <p>公式問題冊子の12ページから設定を読み、20ページの設問1を解いてみましょう。まずはヒントと解答例を閉じ、操作中に見た通信の違いを思い出してください。</p>
-              <p className="notice">アプリ内の過去問演習・採点は未実装です。設問2は次の業務で扱います。設問3〜5の認証体験は未実装です。</p>
+              <p className="notice">アプリ内の過去問演習・採点は未実装です。設問2は次の業務で扱います。設問3は送信者認証の業務で扱います。設問4・5の専用業務は未実装です。</p>
               <div className="actions"><a className="primary" href={problem} target="_blank" rel="noreferrer">IPA公式問題冊子を開く</a>
                 <button className="secondary" onClick={() => openReference('map')}>全設問との対応を見る</button></div>
             </article>
